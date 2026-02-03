@@ -1,182 +1,84 @@
-================================================================================
-                    DOCUMENTAÇÃO - BOTÃO DE EMBALAMENTO
-                      Gestão de Encomendas - Área de Cliente
-================================================================================
+Embalamento
 
-1. INTRODUÇÃO
---------------------------------------------------------------------------------
+Documentação: Opção "Embalamento" (status=8)
 
-O botão de "Embalamento" faz parte do sistema de gestão de encomendas do portal
-ShopEasy. Este botão permite filtrar e gerir as encomendas que se encontram na
-fase de embalamento, que é a penúltima etapa do processo produtivo antes da
-faturação e envio ao cliente.
+URL: gestao?opt=encomendas&status=8
 
+Filtro SQL:
+•	Condição: WHERE (a.order_status = 'N')
+•	Tabela: sspot_virtuemart_order_items
+•	Título exibido: "Gestão - Encomendas - EMBALAMENTO"
 
-2. LOCALIZAÇÃO NO SISTEMA
---------------------------------------------------------------------------------
+Aparência Visual:
+•	Cor do botão de navegação: bege (#ffe7b7)
 
-O botão encontra-se na barra de navegação de estados, acessível através de:
+Estados incluídos:
 
-    URL: gestao?opt=encomendas&status=8
+Estado N (Embalamento):
+•	Cor de fundo da linha: azul claro (#b7edff)
+•	Botão disponível: "VALIDAR LINHA"
+•	Envia estado: "N"
+•	Significado: Confecção finalizada, produto pronto para ser embalado e validado
 
-Visualmente, o botão apresenta-se com fundo de cor bege (#ffe7b7) e o texto
-"EMBALAMENTO".
+Ação do Botão "VALIDAR LINHA":
+•	Abre popup de confirmação via togglePopupH()
+•	Envia dados via AJAX para: templates/shopeasy/html/ws/ws_botoes.php
+•	Processamento de estado em: encomendas/alterarEstados.php
+•	Após validação, a linha avança para estado 'O' (Por Faturar)
 
+Parâmetros enviados pelo botão:
+•	linha: ID da linha de encomenda (virtuemart_order_item_id)
+•	estado: "N"
+•	estadoatual: "X"
+•	encomenda: Número da encomenda (virtuemart_order_id)
+•	url: URL de retorno com status
+•	quantidade: Quantidade de produtos na linha
+•	Personalizacao: Flag de personalização do produto
+•	ref: Referência/SKU do produto
+•	malhas: Dados das malhas utilizadas
+•	tela: ID da tela do cliente
 
-3. FLUXO DE ESTADOS DAS ENCOMENDAS
---------------------------------------------------------------------------------
+Permissões:
+•	Sem restrições de utilizador para validar linha
+•	Qualquer utilizador pode validar o embalamento
+•	Botão "CANCELAR" apenas disponível para utilizadores com ID: 1, 866, 3304
 
-O sistema de encomendas segue um fluxo sequencial de estados. Cada estado é
-identificado por um código de letra:
+Origem do User ID:
+•	Tabela: sspot_users
+•	Obtido através do Joomla CMS: Factory::getUser()
 
-    +--------+-------------------+------------------+
-    | Código | Estado            | Cor              |
-    +--------+-------------------+------------------+
-    | A      | Pendente Cliente  | Rosa claro       |
-    | B      | Pendente UIN      | Rosa claro       |
-    | C      | Design (Iniciar)  | Verde claro      |
-    | E      | Design (Em curso) | Rosa             |
-    | F      | Impressão (Ini.)  | Rosa             |
-    | G      | Impressão (Curso) | Rosa             |
-    | H      | Calandra (Ini.)   | Laranja          |
-    | I      | Calandra (Curso)  | Laranja          |
-    | J      | Laser (Iniciar)   | Rosa             |
-    | K      | Laser (Em curso)  | Amarelo          |
-    | L      | Confeção (Ini.)   | Azul claro       |
-    | M      | Confeção (Curso)  | Azul claro       |
-    | N      | EMBALAMENTO       | Azul claro       |
-    | O      | Por Faturar       | -                |
-    | S      | Entregue          | Verde            |
-    | X      | Cancelada         | -                |
-    | D      | Finalizada        | -                |
-    +--------+-------------------+------------------+
+Funcionalidades adicionais disponíveis no estado N:
+•	IMPRIMIR ETIQUETA - Gera etiqueta do produto
+•	IMPRIMIR CAIXA - Gera etiqueta da caixa
+•	VER LINHAS - Visualiza todas as linhas da encomenda
+•	MOCKUP - Visualiza mockup do produto
+•	MOLDE - Visualiza molde do produto
+•	INFO - Informações detalhadas
+•	INSTRUÇÕES - Instruções de produção
+•	NOMES & NÚM. - Gestão de personalização
+•	HISTÓRICO - Histórico de alterações
+•	PACKING - PDF de packing list (shopeasy/pdf_encomendas.php)
+•	FALTAS - PDF de faltas (shopeasy/pdf_encomendas_faltas.php)
+•	NOTAS - Notas internas
+•	VER CAIXAS - Gestão de caixas de envio
 
-O estado "N" corresponde à fase de EMBALAMENTO.
+Integração com Caixas:
+•	Se linha tem caixa associada (caixaLinha > 0): Mostra "Caixa: [número]" em verde (#8fe1c3)
+•	Se encomenda tem caixa mas linha não (caixaOrder > 0): Mostra em laranja
+•	Se não tem caixa: Mostra botão "VER CAIXAS"
+•	Link para gestão: /final?orderlinha=[enc].[linha]&opt=PF&Caixas=Procurar
 
+Significado:
+São encomendas na fase final de embalamento. O produto já passou por todas as fases de produção (Design, Impressão, Calandra, Laser, Confecção) e está pronto para ser embalado, verificado e enviado ao cliente. Esta fase serve como checkpoint de qualidade antes da faturação.
 
-4. FUNCIONAMENTO DO BOTÃO
---------------------------------------------------------------------------------
+Fluxo:
+1.	Encomenda vem do estado M (Confecção - Em Desenvolvimento) após finalização
+2.	Entra no estado N (Embalamento)
+3.	Operador embala o produto e verifica qualidade
+4.	Operador associa a linha a uma caixa de envio (opcional)
+5.	Utilizador clica "VALIDAR LINHA", avança para estado O (Por Faturar)
 
-4.1. Filtro de Encomendas
--------------------------
-
-Quando o utilizador clica no botão "EMBALAMENTO", o sistema executa uma query
-à base de dados que filtra apenas as linhas de encomenda com order_status = 'N':
-
-    WHERE (a.order_status = 'N')
-
-Isto apresenta uma lista de todas as encomendas/linhas que estão prontas para
-ser embaladas ou que estão em processo de embalamento.
-
-
-4.2. Ação Disponível - "VALIDAR LINHA"
---------------------------------------
-
-Para cada linha de encomenda no estado de embalamento (N), está disponível
-apenas um botão de ação: "VALIDAR LINHA".
-
-Este botão permite ao operador confirmar que:
-    - O produto foi corretamente embalado
-    - A embalagem está conforme os padrões de qualidade
-    - A encomenda está pronta para avançar para faturação
-
-Ao clicar em "VALIDAR LINHA":
-    1. Abre-se um popup de confirmação
-    2. O sistema envia os dados via AJAX para processamento
-    3. O ficheiro "encomendas/alterarEstados.php" é chamado
-    4. O estado da linha passa de 'N' (Embalamento) para 'O' (Por Faturar)
-
-
-5. DADOS TÉCNICOS
---------------------------------------------------------------------------------
-
-5.1. Parâmetros do Botão
-------------------------
-
-O botão "VALIDAR LINHA" envia os seguintes dados para processamento:
-
-    - linha: ID da linha de encomenda
-    - estado: 'N' (estado atual)
-    - estadoatual: 'X'
-    - encomenda: Número da encomenda
-    - url: URL de retorno após a ação
-    - quantidade: Quantidade de produtos
-    - Personalizacao: Flag de personalização
-    - ref: Referência do produto
-    - malhas: Dados das malhas (se aplicável)
-    - tela: ID da tela do cliente
-
-5.2. Ficheiros Envolvidos
--------------------------
-
-    - templates/shopeasy/html/ws/ws_botoes.php
-      (Processa a chamada AJAX do botão)
-
-    - encomendas/alterarEstados.php
-      (Executa a alteração de estado na base de dados)
-
-
-6. OUTRAS FUNCIONALIDADES DISPONÍVEIS NO ESTADO DE EMBALAMENTO
---------------------------------------------------------------------------------
-
-Além do botão "VALIDAR LINHA", as seguintes funcionalidades estão disponíveis:
-
-    - IMPRIMIR ETIQUETA: Gera etiqueta para o produto
-    - IMPRIMIR CAIXA: Gera etiqueta para a caixa
-    - VER LINHAS: Visualiza todas as linhas da encomenda
-    - MOCKUP: Visualiza o mockup do produto
-    - MOLDE: Visualiza o molde do produto
-    - INFO: Informações detalhadas da linha
-    - INSTRUÇÕES: Instruções de produção
-    - NOMES & NÚM.: Gestão de personalização (nomes e números)
-    - HISTÓRICO: Histórico de alterações da linha
-    - PACKING: Gera PDF de packing list
-    - FALTAS: Gera PDF de faltas
-    - NOTAS: Adicionar/ver notas internas
-
-
-7. PERMISSÕES
---------------------------------------------------------------------------------
-
-O botão de embalamento e a ação "VALIDAR LINHA" estão disponíveis para todos
-os utilizadores com acesso à gestão de encomendas.
-
-Algumas funcionalidades adicionais (como CANCELAR ou ALTERAR estado) estão
-restritas a utilizadores com permissões especiais (IDs: 1, 866, 3304).
-
-
-8. INTEGRAÇÃO COM CAIXAS
---------------------------------------------------------------------------------
-
-No estado de embalamento, é possível associar a linha a uma caixa de envio:
-
-    - Se a linha já tem caixa associada: Mostra "Caixa: [número]" em verde
-    - Se a encomenda tem caixa mas a linha não: Mostra em laranja
-    - Se não tem caixa: Mostra botão "VER CAIXAS" para criar/associar
-
-O link para gestão de caixas redireciona para:
-    /final?orderlinha=[encomenda].[linha]&opt=PF&Caixas=Procurar
-
-
-9. RESUMO
---------------------------------------------------------------------------------
-
-O botão de EMBALAMENTO serve para:
-
-    1. FILTRAR - Visualizar todas as encomendas prontas para embalar
-
-    2. VALIDAR - Confirmar que cada linha foi corretamente embalada,
-                 avançando para a fase de faturação
-
-    3. CONTROLO DE QUALIDADE - Atua como checkpoint final antes do envio
-
-É uma ferramenta essencial para garantir que todas as encomendas são
-devidamente verificadas antes de serem faturadas e expedidas ao cliente.
-
-
-================================================================================
-                         FIM DA DOCUMENTAÇÃO
-================================================================================
-
-Documento gerado em: Fevereiro 2026
-Sistema: Portal ShopEasy - Gestão de Encomendas
+Próximo Estado:
+•	Estado O: Por Faturar
+•	Filtrado por: status=9
+•	Condição SQL: WHERE (a.order_status = 'O' or a.order_status = 'T' or a.order_status = 'V' or a.order_status = 'W')
