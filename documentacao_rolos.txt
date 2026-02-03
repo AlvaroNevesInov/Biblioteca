@@ -1,0 +1,107 @@
+Rolos
+
+Documentação: Funcionalidade "Rolos" (Gestão de Rolos de Impressão)
+
+Localização: Integrada no estado de Impressão (status=4)
+URL base: gestao?opt=encomendas&status=4
+Popup: Aparece ao clicar "FINALIZAR IMPRESSÃO" no estado G
+
+Contexto:
+A funcionalidade de Rolos está integrada no fluxo de Impressão. Quando uma linha de encomenda está no estado G (Impressão - Em Desenvolvimento) e o utilizador clica em "FINALIZAR IMPRESSÃO", é apresentado um popup com a gestão de rolos.
+
+Tabelas SQL envolvidas:
+•	aux_rolos - Tabela principal de rolos
+•	aux_rolos_encomendas - Relação entre rolos e linhas de encomenda
+•	aux_tab_malha - Tabela de malhas disponíveis
+•	aux_tab_impressoras - Impressoras registadas
+
+Estrutura da tabela aux_rolos:
+•	id: Identificador único do rolo
+•	impressora: ID da impressora (FK para aux_tab_impressoras)
+•	malha: ID da malha utilizada (FK para aux_tab_malha)
+•	estado: Estado do rolo (0 = ativo, outros = inativo/fechado)
+•	datai: Data de início/criação do rolo
+
+Query para obter rolos ativos:
+SELECT a.*, b.design as nomeImpressora, c.design as malhanome
+FROM aux_rolos as a
+LEFT JOIN aux_tab_impressoras as b on a.impressora = b.id
+LEFT JOIN aux_tab_malha as c on a.malha = c.id
+WHERE a.estado = 0
+
+Query para verificar malhas da encomenda:
+SELECT c.id, c.design as malha,
+(CASE WHEN e.estado IS NULL THEN -1 ELSE e.estado END) as estado
+FROM aux_telabranco_campos as a
+LEFT JOIN aux_telacliente_camposvalores as b on a.id = b.parent_id
+LEFT JOIN aux_tab_malha as c on b.valor = c.id
+LEFT JOIN aux_rolos_encomendas as d on d.order_item_id = [linha] and d.malharolo = c.id
+LEFT JOIN aux_rolos as e on e.id = d.rolo and e.malha = c.id
+
+Interface do Popup de Rolos:
+
+Opção 1 - Escolher Rolo Existente:
+•	Dropdown com rolos ativos (estado = 0)
+•	Mostra: ID do rolo, nome da impressora, nome da malha
+•	Label: "Escolha um Rolo Existente"
+
+Opção 2 - Criar Novo Rolo:
+•	Campo de seleção de impressora (aux_tab_impressoras)
+•	Campo de seleção de malha (aux_tab_malha)
+•	Ao criar, insere novo registo em aux_rolos
+
+Associação Rolo-Encomenda:
+•	Tabela: aux_rolos_encomendas
+•	Campos: rolo (ID do rolo), order_item_id (linha da encomenda), malharolo (malha do rolo)
+•	Permite rastrear qual rolo foi usado para cada linha de encomenda
+
+Fluxo de utilização:
+
+1. Encomenda está no estado G (Impressão - Em Desenvolvimento)
+2. Operador clica em "FINALIZAR IMPRESSÃO"
+3. Popup apresenta opções de rolos:
+   a) Selecionar rolo existente da lista
+   b) Criar novo rolo (escolhendo impressora e malha)
+4. Sistema associa o rolo à linha de encomenda (aux_rolos_encomendas)
+5. Linha avança para estado H (Calandra - Por Iniciar)
+
+Dados enviados no formulário:
+•	accao: "actualizar3"
+•	status: "H" (próximo estado)
+•	motivo: "Impressão Finalizada"
+•	order_id: ID da encomenda
+•	order_item_id: ID da linha
+•	rolo: ID do rolo selecionado/criado (se aplicável)
+
+Estados dos Rolos:
+•	Estado 0: Rolo ativo/aberto - disponível para seleção
+•	Estado != 0: Rolo fechado/inativo - não aparece na lista
+
+Permissões:
+•	Sem restrições específicas de utilizador
+•	Qualquer utilizador com acesso à impressão pode gerir rolos
+
+Ficheiros envolvidos:
+•	templates/shopeasy/html/ws/ws_botoes.php - Lógica do popup e queries
+•	encomendas/alterarEstados.php - Processamento da alteração de estado
+
+Significado:
+Os rolos são utilizados para organizar e rastrear a impressão de produtos. Cada rolo está associado a uma impressora específica e a um tipo de malha. Isto permite:
+•	Agrupar produtos que usam a mesma malha no mesmo rolo
+•	Rastrear qual equipamento foi usado para cada encomenda
+•	Gerir a capacidade das impressoras
+•	Manter histórico de produção
+
+Relação com outros estados:
+
+Estado anterior: F (Impressão - Por Iniciar)
+•	Operador clica "INICIAR IMPRESSÃO"
+•	Linha passa para estado G
+
+Estado atual: G (Impressão - Em Desenvolvimento)
+•	Gestão de rolos acontece aqui
+•	Operador finaliza impressão e associa rolo
+
+Próximo estado: H (Calandra - Por Iniciar)
+•	Após finalizar impressão com rolo associado
+•	Produto segue para calandra
